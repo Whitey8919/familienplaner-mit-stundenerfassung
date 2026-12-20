@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wochenplaner</title>
+<script type="application/json" id="plandata" data-own>null</script>
+<meta name="claude:search" content="Ein Wochenplaner: Montag bis Freitag in halbstündigen Zeilen, auf die farbige, selbst angelegte Karten gezogen werden, etwa für Homeoffice, Kindergarten oder Betreuung. Karten lassen sich verschieben und in der Größe ändern, Arbeitsstunden pro Person werden mit einstellbaren Abzügen summiert. Pläne werden als Link geteilt, auch als reine Ansicht. Ähnlich einem Stundenplan oder Dienstplan.">
+<meta name="theme-color" content="#2f5d50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wochenplaner">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff8ef,#1b1712);--panel:light-dark(#ffffff,#26211b);--ink:light-dark(#2b2118,#f5ece2);
+  --muted:light-dark(#7a6a5a,#b8a896);--line:light-dark(#f0e6da,#352e26);--line-h:light-dark(#dccbb7,#4a4035);
+  --head:light-dark(#2f5d50,#1f3d35);--accent:#ff7a45;--rowh:22px;--timew:44px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:var(--head);color:#fff;padding:14px 16px 16px}
+.top{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.05;margin:0;font-weight:800}
+.totals{display:flex;gap:10px;flex-wrap:wrap}
+.total{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 14px;min-width:170px}
+.total .lbl{font-size:13px;opacity:.85}
+.total .val{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.total .sub{font-size:13px;opacity:.75}
+main{max-width:1240px;margin:auto;padding:12px 16px 32px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar label{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line-h);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.palette{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{border:2px solid transparent;border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;min-height:40px}
+.chip.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset;transform:translateY(-1px)}
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;align-items:center}
+.pi{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden}
+.pi .chip{border-radius:999px 0 0 999px;padding-right:8px}
+.pi .eye:last-child{border-radius:0 999px 999px 0}
+.pi .eye{border-radius:0;border:2px solid transparent;border-left:1px solid rgba(0,0,0,.15);padding:0 10px;min-height:40px;font-size:14px}
+.pi.off .chip,.pi.off .eye{opacity:.4}.pi.off .chip{text-decoration:line-through}
+.chip.edit{background:var(--panel);color:var(--ink);border-color:var(--line-h)}
+.chip.edit.active{border-color:var(--ink)}
+.tg{min-height:36px;padding:4px 12px;font-weight:600}
+.tg[aria-pressed=true]{background:var(--head);color:#fff;border-color:var(--head)}
+.lbl2{font-size:14px;color:var(--muted);margin-right:2px}
+.dh{cursor:pointer}
+body.placing .card{cursor:crosshair}
+.dlg .f{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;font-size:15px}
+.dlg input{font:inherit;font-size:16px;width:90px;min-height:40px;padding:4px 8px;border-radius:8px;border:1px solid var(--line-h);background:var(--bg);color:var(--ink)}
+.chip.legend{display:inline-flex;align-items:center;cursor:default}
+#roNote{font-size:14px;opacity:.85;margin-top:4px}
+body.ro .toolbar>:not(#prt),body.ro #days,body.ro .btns,body.ro .h{display:none!important}
+body.ro .card,body.ro .dh{cursor:default}
+#nojs{background:var(--panel);border:1px solid var(--line-h);border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}
+body.static .toolbar,body.static #days,body.static .h{display:none!important}
+#openApp{display:inline-block;margin-top:8px;background:var(--head);color:#fff;font-weight:800;padding:10px 16px;border-radius:10px;text-decoration:none}
+#openApp[hidden]{display:none}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+.plan{display:grid;grid-template-columns:var(--timew) repeat(5,minmax(0,1fr));background:var(--panel);border:1px solid var(--line-h);border-radius:12px;user-select:none;-webkit-user-select:none}
+.dh{position:sticky;top:0;z-index:5;background:var(--panel);text-align:center;font-weight:800;padding:8px 2px;border-bottom:1px solid var(--line-h);border-left:1px solid var(--line-h)}
+.dh:first-child{border-left:0;border-radius:12px 0 0 0}.dh:last-child{border-radius:0 12px 0 0}
+.dh .s{display:none}
+.times{position:relative}
+.times span{position:absolute;right:6px;font-size:12px;color:var(--muted);transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.col{position:relative;border-left:1px solid var(--line-h);overflow:hidden;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(2*var(--rowh) - 1px),var(--line-h) calc(2*var(--rowh) - 1px) calc(2*var(--rowh))),
+  repeating-linear-gradient(to bottom,transparent 0 calc(var(--rowh) - 1px),var(--line) calc(var(--rowh) - 1px) var(--rowh))}
+body.placing .col{touch-action:none;cursor:crosshair}
+.ft{border-top:1px solid var(--line-h);border-left:1px solid var(--line-h);padding:6px 4px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.ft:first-child{border-left:0;color:var(--muted);text-align:right;padding-right:6px}
+.ft b{font-weight:800}
+.card{position:absolute;border-radius:7px;padding:2px 5px;font-size:12px;line-height:1.2;overflow:hidden;touch-action:none;cursor:grab;
+  box-shadow:0 1px 2px rgba(0,0,0,.25);border:1px solid rgba(0,0,0,.15)}
+.card.sel{outline:2px solid var(--ink);outline-offset:1px;z-index:3;overflow:visible}
+.card.drag{cursor:grabbing;opacity:.9;z-index:4}
+.card .t{font-weight:800;overflow-wrap:break-word;hyphens:auto}
+.card.v{display:flex;gap:2px;padding:4px 1px;justify-content:center}
+.card.v .t{writing-mode:vertical-rl;white-space:nowrap;font-size:11px}
+.card.v .tm{display:none}
+.card .tm{opacity:.85;font-variant-numeric:tabular-nums}
+.card .h{position:absolute;left:0;right:0;height:9px;cursor:ns-resize}
+.card .h.top{top:-2px}.card .h.bot{bottom:-2px}
+.card.sel .h::after{content:"";position:absolute;left:50%;top:3px;width:22px;height:4px;margin-left:-11px;border-radius:2px;background:currentColor;opacity:.6}
+.card .btns{display:none;position:absolute;top:-14px;right:-6px;gap:3px;z-index:6}
+.card.sel .btns{display:flex}
+.cbtn{min-height:0;width:28px;height:28px;padding:0;border-radius:50%;font-size:15px;line-height:1;background:var(--ink);color:var(--bg);border:2px solid var(--bg);font-weight:800}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.dlg.open{display:flex}
+.dlg>div{background:var(--panel);border-radius:14px;padding:16px;width:min(560px,100%);display:grid;gap:10px}
+.dlg textarea{width:100%;height:180px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line-h);border-radius:8px;padding:8px}
+.dlg .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.dlg h2{margin:0;font-size:20px}
+.dlg p{margin:0;font-size:14px;color:var(--muted)}
+@media(max-width:640px){:root{--rowh:20px;--timew:34px}
+  main{padding:10px 8px 24px}.card{font-size:10px;padding:1px 3px;border-radius:5px}
+  .dh .l{display:none}.dh .s{display:inline}.ft{font-size:11px;padding:4px 1px}
+  .times span{font-size:10px;right:3px}.total{min-width:0;flex:1}.chip{font-size:13px;padding:5px 10px}}
+@media print{header{background:none;color:#000}.total{border:1px solid #999}.toolbar,.palette,.hint,.btns{display:none!important}
+  :root{--rowh:15px}.dh{position:static}main{padding:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<header><div class="top">
+  <div><h1>Wochenplaner</h1><div id="roNote"></div></div>
+  <div class="totals" id="totals"></div>
+</div></header>
+<main>
+  <div class="toolbar">
+    <label>Von <select id="from"></select></label>
+    <label>Bis <select id="to"></select></label>
+    <button id="undo" disabled>↶ Rückgängig</button>
+    <button id="share">Teilen</button>
+    <button id="imp">Öffnen</button>
+    <button id="rules">Einstellungen</button>
+    <button id="clear">Woche leeren</button>
+    <button id="prt">Drucken</button>
+  </div>
+  <div id="nojs" hidden>Diese Vorschau zeigt den Plan nur an.<br><a id="openApp" hidden href="#">Im Wochenplaner öffnen</a></div>
+  <div class="pal" id="days"></div>
+  <div class="pal" id="palette"></div>
+  <p class="hint" id="hint"></p>
+  <div class="plan" id="plan"></div>
+</main>
+
+<div class="dlg" id="dlg"><div>
+  <h2 id="dlgT"></h2><p id="dlgP"></p>
+  <div id="dlgF"></div>
+  <textarea id="dlgX" spellcheck="false"></textarea>
+  <div class="row" id="dlgB"></div>
+</div></div>
+
+<script data-own>
+{
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+/* Adresse der Online-Version. Läuft die Seite selbst online, wird ihre eigene Adresse benutzt. */
+const APP_URL=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?location.origin+location.pathname:'https://whitey8919.github.io/familienplaner-mit-stundenerfassung/';
+const DAYS=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag'],DS=['Mo','Di','Mi','Do','Fr'];
+const KEY='wochenplaner-v2';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=(v,d)=>{v=parseFloat(String(v).replace(',','.'));return isFinite(v)&&v>=0?v:d};
+function uid(){return Math.random().toString(36).slice(2,10)}
+function fgFor(bg){const c=bg.match(/\w\w/g).map(h=>parseInt(h,16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);
+  return (.2126*c[0]+.7152*c[1]+.0722*c[2])>.3?'#1d1a16':'#fff'}
+
+/* ---------- Daten ---------- */
+let T={},ORDER={};
+function rebuildTypes(){T={};ORDER={};state.types.forEach((t,i)=>{T[t.id]=t;ORDER[t.id]=i;t.fg=fgFor(t.bg)})}
+function norm(s){
+  if(!s||typeof s!=='object')return null;
+  const r=s.rules||{};
+  const people=(Array.isArray(s.people)?s.people:[]).filter(p=>p&&p.name).slice(0,4)
+    .map((p,i)=>({id:/^\w{1,12}$/.test(p.id)?p.id:'p'+(i+1),name:String(p.name).slice(0,30)}));
+  const pid=new Set(people.map(p=>p.id));
+  const types=(Array.isArray(s.types)?s.types:[]).filter(t=>t&&/^\w{1,20}$/.test(t.id)).slice(0,40).map(t=>({
+    id:t.id,label:String(t.label||'Karte').slice(0,40),short:String(t.short||t.label||'?').slice(0,12),
+    bg:/^#[0-9a-f]{6}$/i.test(t.bg)?t.bg:'#888888',work:pid.has(t.work)?t.work:'',lunch:!!t.lunch,ded:num(t.ded,0)}));
+  const ok=new Set(types.map(t=>t.id));
+  const start=clamp(+s.start||6,0,23),end=clamp(+s.end||20,start+1,24);
+  return {v:2,start,end,ts:+s.ts||0,people,types,
+    cards:(Array.isArray(s.cards)?s.cards:[]).filter(c=>c&&ok.has(c.type)).slice(0,2000).map(c=>({id:String(c.id||uid()).slice(0,12),type:c.type,day:clamp(+c.day|0,0,4),s:clamp(+c.s|0,0,47),len:clamp(+c.len|0,1,48)})),
+    hidden:Array.isArray(s.hidden)?s.hidden.filter(t=>ok.has(t)):[],
+    days:Array.isArray(s.days)&&s.days.length?[...new Set(s.days.map(Number).filter(d=>d>=0&&d<5))].sort():[0,1,2,3,4],
+    rules:{ho:num(r.ho,1),noon:clamp(isFinite(r.noon)?+r.noon:24,0,47),noonEnd:clamp(isFinite(r.noonEnd)?+r.noonEnd:26,1,48)},
+    ro:s.ro&&typeof s.ro==='object'?{at:+s.ro.at||Date.now(),hours:!!s.ro.hours}:null};
+}
+const empty=()=>norm({});
+
+/* Plan <-> Link: JSON, mit deflate komprimiert, base64url, hinter #p= */
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pipe(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
+async function encode(obj){
+  const raw=new TextEncoder().encode(JSON.stringify(obj));
+  if(window.CompressionStream){try{return 'z'+b64(await pipe(raw,new CompressionStream('deflate-raw')))}catch(e){}}
+  return 'j'+b64(raw);
+}
+async function decode(str){
+  const b=unb64(str.slice(1));
+  const raw=str[0]==='z'?await pipe(b,new DecompressionStream('deflate-raw')):b;
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+const linkFor=code=>APP_URL+'#p='+code;
+
+let state=empty(),RO=false,selType=null,selCard=null,drag=null,hist=[],DL=null;
+const els=new Map();let cols={},vis=[];
+try{window.claude?.use?.('downloads').then(d=>DL=d,()=>{})}catch(e){}
+
+function save(){if(RO)return;state.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function snap(){hist.push(JSON.stringify(state));if(hist.length>60)hist.shift();$('undo').disabled=false}
+function undo(){if(!hist.length)return;state=norm(JSON.parse(hist.pop()));rebuildTypes();selCard=null;$('undo').disabled=!hist.length;save();build()}
+const fmtH=h=>(Math.round(h*10)/10).toLocaleString('de-DE')+' h';
+const fmtT=s=>String(Math.floor(s/2)).padStart(2,'0')+':'+(s%2?'30':'00');
+const rows=()=>(state.end-state.start)*2;
+const byId=id=>state.cards.find(c=>c.id===id);
+const shown=c=>!state.hidden.includes(c.type)&&state.days.includes(c.day);
+const person=id=>state.people.find(p=>p.id===id);
+
+/* Netto-Stunden: fester Abzug je Block der Art, dazu Mittagsabzug wenn der Block die ganze Mittagspause umfasst */
+function net(c){
+  const t=T[c.type],r=state.rules;let h=c.len/2-(t.ded||0);
+  if(t.lunch&&c.s<=r.noon&&c.s+c.len>=Math.max(r.noonEnd,r.noon+1))h-=r.ho;
+  return Math.max(0,h);
+}
+
+/* ---------- Tage & Palette ---------- */
+function renderDays(){
+  $('days').innerHTML='<span class="lbl2">Tage:</span>'+DS.map((d,i)=>`<button class="tg" data-d="${i}" aria-pressed="${state.days.includes(i)}">${d}</button>`).join('')+
+    `<button class="tg" data-d="all" aria-pressed="false">Alle</button>`;
+}
+$('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;
+  if(b.dataset.d==='all')state.days=[0,1,2,3,4];
+  else{const d=+b.dataset.d,on=state.days.includes(d);
+    if(on&&state.days.length===1)return;
+    state.days=on?state.days.filter(x=>x!==d):[...state.days,d].sort()}
+  save();build()});
+function legendHTML(list){return list.map(t=>`<span class="chip legend" style="background:${t.bg};color:${t.fg}">${esc(t.label)}</span>`).join('')}
+function renderPalette(){
+  if(RO){const used=new Set(state.cards.filter(shown).map(c=>c.type));
+    $('palette').innerHTML=legendHTML(state.types.filter(t=>used.has(t.id)));$('hint').textContent='';return}
+  $('palette').innerHTML=(state.types.length?`<button class="chip edit${selType?'':' active'}" data-t="">✋ Bearbeiten</button>`:'')+
+    state.types.map(t=>{const off=state.hidden.includes(t.id),st=`style="background:${t.bg};color:${t.fg}"`;
+      return `<span class="pi${off?' off':''}"><button class="chip${selType===t.id?' active':''}" data-t="${t.id}" ${st}>${esc(t.label)}</button>`+
+      `<button class="eye" data-edit="${t.id}" ${st} title="Bearbeiten" aria-label="${esc(t.label)} bearbeiten">✎</button>`+
+      `<button class="eye" data-eye="${t.id}" ${st} title="${off?'Einblenden':'Ausblenden'}" aria-label="${esc(t.label)} ${off?'einblenden':'ausblenden'}" aria-pressed="${!off}">${off?'○':'●'}</button></span>`}).join('')+
+    '<button class="tg" data-new="1">+ Neue Kartenart</button>'+
+    (state.hidden.length?'<button class="tg" data-eye="*">Alle einblenden</button>':'');
+  document.body.classList.toggle('placing',!!selType);
+  $('hint').textContent=!state.types.length
+    ?'Noch leer. Öffne einen Plan-Link, den dir jemand geschickt hat, oder lege mit „+ Neue Kartenart“ Arten an (z. B. „Homeoffice“, „KiGa“). Unter „Einstellungen“ trägst du die Personen ein, deren Arbeitsstunden gezählt werden.'
+    :selType
+    ?`Neue Karte „${T[selType].label}“: in der Tabelle von Start bis Ende ziehen oder tippen (1 h), auch über bestehende Karten. Zum Verschieben oder Löschen „✋ Bearbeiten“ wählen.`
+    :'Bearbeiten: Karten ziehen zum Verschieben (auch auf andere Tage), obere/untere Kante für die Dauer, antippen für Löschen (×) und Kopieren auf den nächsten Tag (⧉). Für neue Karten oben eine Art wählen. ✎ ändert eine Art, ●/○ blendet sie ein oder aus, Tagesname antippen zeigt nur diesen Tag.';
+}
+$('palette').addEventListener('click',e=>{
+  if(RO)return;
+  if(e.target.closest('[data-new]'))return typeDialog(null);
+  const ed=e.target.closest('[data-edit]');if(ed)return typeDialog(T[ed.dataset.edit]);
+  const eye=e.target.closest('[data-eye]');
+  if(eye){const t=eye.dataset.eye;
+    state.hidden=t==='*'?[]:state.hidden.includes(t)?state.hidden.filter(x=>x!==t):[...state.hidden,t];
+    if(selCard&&!shown(byId(selCard)||{}))selCard=null;
+    save();renderPalette();renderCards();return}
+  const b=e.target.closest('.chip');if(!b)return;
+  const t=b.dataset.t;
+  selType=(t&&selType!==t)?t:null;
+  if(selType&&state.hidden.includes(selType)){state.hidden=state.hidden.filter(x=>x!==selType);save();renderCards()}
+  renderPalette();
+});
+
+/* ---------- Toolbar ---------- */
+function fillSel(){
+  $('from').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}" ${h===state.start?'selected':''}>${h}:00</option>`).join('');
+  $('to').innerHTML=Array.from({length:24},(_,i)=>i+1).filter(h=>h>state.start).map(h=>`<option value="${h}" ${h===state.end?'selected':''}>${h}:00</option>`).join('');
+}
+$('from').onchange=e=>{state.start=+e.target.value;if(state.end<=state.start)state.end=state.start+1;save();build()};
+$('to').onchange=e=>{state.end=+e.target.value;save();build()};
+$('undo').onclick=undo;
+$('clear').onclick=()=>dialog('Woche leeren?','Alle Karten werden entfernt, Kartenarten und Einstellungen bleiben (Rückgängig ist möglich).',null,[['Abbrechen'],['Leeren',()=>{snap();state.cards=[];selCard=null;save();build()}]]);
+$('prt').onclick=()=>{try{window.print()}catch(e){}};
+const timeOpts=v=>Array.from({length:49},(_,i)=>`<option value="${i}" ${i===v?'selected':''}>${fmtT(i)}</option>`).join('');
+$('rules').onclick=()=>{
+  const r=state.rules,P=[0,1,2].map(i=>state.people[i]||{id:'',name:''});
+  dialog('Einstellungen','Personen, deren Arbeitsstunden oben gezählt werden, und der Mittagsabzug. Welche Kartenart zu wem zählt und welcher feste Abzug je Block gilt, stellst du bei der Kartenart (✎) ein.',null,[
+    ['Abbrechen'],['Übernehmen',()=>{snap();
+      const used=new Set(state.people.map(p=>p.id));
+      state.people=P.map((p,i)=>({id:p.id||['p1','p2','p3'].find(x=>!used.has(x)&&(used.add(x),true)),name:$('pn'+i).value.trim().slice(0,30)})).filter(p=>p.name);
+      const ids=new Set(state.people.map(p=>p.id));state.types.forEach(t=>{if(!ids.has(t.work))t.work=''});
+      const a=+$('rNoon').value,b=+$('rNoonEnd').value;
+      state.rules={ho:num($('rHo').value,0),noon:Math.min(a,b),noonEnd:Math.max(a,b,Math.min(a,b)+1)};
+      save();build()}]],
+    `<div class="f">${P.map((p,i)=>`<label for="pn${i}">Person ${i+1}</label><input id="pn${i}" style="width:180px" maxlength="30" value="${esc(p.name)}" placeholder="Name">`).join('')}
+     <label for="rNoon">Mittagspause von</label><select id="rNoon">${timeOpts(r.noon)}</select>
+     <label for="rNoonEnd">Mittagspause bis</label><select id="rNoonEnd">${timeOpts(r.noonEnd)}</select>
+     <label for="rHo">Mittagsabzug (h), wenn ein Block die ganze Pause umfasst</label><input id="rHo" inputmode="decimal" value="${String(r.ho).replace('.',',')}"></div>`);
+};
+
+/* Kartenarten */
+function typeDialog(t){
+  const isNew=!t,w=t?t.work:'';
+  const btns=[['Abbrechen'],[isNew?'Anlegen':'Speichern',()=>{
+    const label=$('tLabel').value.trim();if(!label){$('dlgP').textContent='Bitte einen Namen eingeben.';return false}
+    snap();
+    const d={label:label.slice(0,40),short:($('tShort').value.trim()||label.split(/\s+/).map((x,i)=>i?x:x[0]).join(' ')).slice(0,12),
+      bg:$('tColor').value,work:$('tWork').value,lunch:$('tLunch').checked,ded:num($('tDed').value,0)};
+    if(isNew){const nt={id:'t'+uid(),...d};state.types.push(nt);selType=nt.id}
+    else Object.assign(state.types.find(x=>x.id===t.id),d);
+    rebuildTypes();save();renderPalette();renderCards()}]];
+  if(!isNew)btns.unshift(['Löschen',()=>{
+    const n=state.cards.filter(c=>c.type===t.id).length;
+    dialog('Kartenart löschen?',`„${t.label}“ und ${n} Karte(n) dieser Art werden entfernt (Rückgängig ist möglich).`,null,[['Abbrechen'],['Löschen',()=>{
+      snap();state.types=state.types.filter(x=>x.id!==t.id);state.cards=state.cards.filter(c=>c.type!==t.id);
+      state.hidden=state.hidden.filter(x=>x!==t.id);if(selType===t.id)selType=null;
+      rebuildTypes();save();renderPalette();renderCards()}]]);}]);
+  dialog(isNew?'Neue Kartenart':'Kartenart bearbeiten','Zum Beispiel „Anna Homeoffice“, „Ben KiGa“ oder „Oma Betreuung“.',null,btns,
+    `<div class="f"><label for="tLabel">Name</label><input id="tLabel" style="width:200px" maxlength="40" value="${t?esc(t.label):''}">
+     <label for="tShort">Kürzel (für schmale Karten)</label><input id="tShort" maxlength="12" value="${t?esc(t.short):''}">
+     <label for="tColor">Farbe</label><input id="tColor" type="color" value="${t?t.bg:'#8e6cd8'}">
+     <label for="tWork">Zählt als Arbeitszeit von</label><select id="tWork"><option value="">niemandem</option>${state.people.map(p=>`<option value="${p.id}" ${w===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+     <label for="tDed">Fester Abzug je Block (h)</label><input id="tDed" inputmode="decimal" value="${t?String(t.ded).replace('.',','):'0'}">
+     <label for="tLunch">Mittagsabzug, wenn der Block die ganze Pause umfasst</label><input id="tLunch" type="checkbox" style="width:24px" ${t&&t.lunch?'checked':''}></div>`);
+  if(!state.people.length)$('dlgP').textContent+=' Personen für die Arbeitsstunden trägst du unter „Einstellungen“ ein.';
+}
+
+/* ---------- Teilen ---------- */
+function viewData(withHours){return {...state,cards:state.cards.filter(shown),hidden:[],ro:{at:Date.now(),hours:withHours}}}
+function makeHTML(data,link){
+  const doc=new DOMParser().parseFromString(SRC,'text/html');
+  doc.querySelectorAll('script:not([data-own])').forEach(x=>x.remove());
+  doc.getElementById('plandata').textContent=JSON.stringify(data).replace(/</g,'\\u003c');
+  /* Fertig gezeichnete Ansicht mitgeben: Vorschauen ohne JavaScript (z. B. iPhone, Signal) zeigen sonst nichts */
+  const pl=$('plan').cloneNode(true),hideH=!!(data.ro&&!data.ro.hours);
+  pl.querySelectorAll('.card').forEach(c=>{c.classList.remove('sel','drag');c.querySelector('.btns')?.remove()});
+  if(hideH)pl.querySelectorAll('.ft').forEach(f=>f.style.display='none');
+  doc.getElementById('plan').replaceWith(doc.importNode(pl,true));
+  doc.getElementById('totals').innerHTML=hideH?'':$('totals').innerHTML;
+  const used=new Set(data.cards.filter(shown).map(c=>c.type));
+  doc.getElementById('palette').innerHTML=legendHTML(state.types.filter(t=>used.has(t.id)));
+  doc.getElementById('hint').textContent='';
+  if(data.ro)doc.getElementById('roNote').textContent='Nur Ansicht · Stand '+new Date(data.ro.at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+  doc.body.classList.add('static');doc.getElementById('nojs').hidden=false;
+  const a=doc.getElementById('openApp');a.href=link;a.hidden=false;
+  return '<!DOCTYPE html>\n'+doc.documentElement.outerHTML;
+}
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+$('share').onclick=async()=>{
+  save();
+  const full=await encode(state),v1=await encode(viewData(true)),v0=await encode(viewData(false));
+  const pick=()=>$('shRo').checked?($('shH').checked?v1:v0):full;
+  dialog('Plan teilen','Am einfachsten als Link, z. B. in Signal: Antippen öffnet den Planer im Browser mit genau diesem Plan, auch auf dem iPhone. Die Plandaten stecken nur im Link.',null,[
+    ['Abbrechen'],
+    ['Als Datei',()=>{const ro=$('shRo').checked;shareFile(ro?viewData($('shH').checked):state,ro,linkFor(pick()))}],
+    ['Link kopieren',()=>{copyLink(linkFor(pick()))}],
+    ['Link teilen',()=>{shareLink(linkFor(pick()))}]],
+    `<div class="f" style="grid-template-columns:auto 1fr">
+     <input id="shRo" type="checkbox" style="width:24px"><label for="shRo"><b>Nur Ansicht</b>: genau die aktuelle Ansicht (gewählte Tage, eingeblendete Arten), ohne Bearbeiten</label>
+     <input id="shH" type="checkbox" style="width:24px" checked><label for="shH">Arbeitsstunden in der Ansicht zeigen</label></div>`);
+};
+function shareLink(url){
+  try{if(navigator.share){navigator.share({url,title:'Wochenplan'}).catch(e=>{if(e?.name!=='AbortError')copyLink(url)});return}}catch(e){}
+  copyLink(url);
+}
+function copyLink(url){
+  const done=()=>dialog('Link kopiert','Füge ihn z. B. in Signal ein. Falls das Kopieren nicht geklappt hat, markiere den Link hier.',url,[['OK']]);
+  try{navigator.clipboard.writeText(url).then(done,()=>dialog('Link','Diesen Link kopieren und verschicken:',url,[['OK']]))}
+  catch(e){dialog('Link','Diesen Link kopieren und verschicken:',url,[['OK']])}
+}
+async function shareFile(data,ro,link){
+  const html=makeHTML(data,link),name=`wochenplan-${ro?'ansicht-':''}${stamp()}.html`,file=new File([html],name,{type:'text/html'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Wochenplan'});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  if(DL){try{await DL.save({filename:name,data:html});dialog('Datei gespeichert',`„${name}“ wurde gespeichert und kann verschickt werden.`,null,[['OK']]);return}catch(e){}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();
+    dialog('Datei gespeichert',`„${name}“ liegt jetzt in deinen Downloads und kann verschickt werden.`,null,[['OK']])}
+  catch(e){dialog('Teilen nicht möglich','Dieser Browser erlaubt hier weder Teilen noch Speichern.',null,[['OK']])}
+}
+$('imp').onclick=()=>dialog('Plan öffnen','Einen geteilten Link einfügen oder eine geteilte Wochenplan-Datei (.html) wählen. Der aktuelle Plan wird ersetzt (Rückgängig ist möglich).','',[
+  ['Datei wählen',()=>{const i=document.createElement('input');i.type='file';i.accept='.html,.htm,.json,text/html,application/json,text/plain';
+    i.onchange=()=>i.files[0]?.text().then(t=>{const m=t.match(/<script[^>]*id="plandata"[^>]*>([\s\S]*?)<\/script>/);$('dlgX').value=m?m[1]:t});i.click();return false}],
+  ['Abbrechen'],['Übernehmen',()=>{
+    const txt=$('dlgX').value.trim(),m=txt.match(/#p=([\w-]+)/);
+    (m?decode(m[1]):Promise.resolve().then(()=>JSON.parse(txt))).then(o=>{const s=norm(o);if(!s)throw 0;
+      if(s.ro)throw 'ro';snap();state=s;rebuildTypes();selCard=null;save();build()})
+    .catch(e=>dialog('Plan öffnen',e==='ro'?'Das ist eine „Nur Ansicht“, sie lässt sich nicht als Plan übernehmen.':'Der Plan konnte nicht gelesen werden.',txt,[['OK']]))}]]);
+
+function dialog(title,text,area,buttons,form){
+  $('dlgT').textContent=title;$('dlgP').textContent=text;
+  $('dlgF').innerHTML=form||'';
+  const x=$('dlgX');x.style.display=area===null?'none':'';x.value=area||'';
+  $('dlgB').innerHTML='';
+  buttons.forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;
+    b.onclick=()=>{$('dlg').classList.remove('open');if(fn&&fn()===false)$('dlg').classList.add('open')};$('dlgB').append(b)});
+  $('dlg').classList.add('open');
+}
+
+/* ---------- Raster ---------- */
+function build(){
+  fillSel();renderDays();renderPalette();
+  vis=[...state.days];
+  const p=$('plan'),n=rows();
+  p.style.gridTemplateColumns=`var(--timew) repeat(${vis.length},minmax(0,1fr))`;
+  let h='<div class="dh"></div>'+vis.map(i=>`<div class="dh" data-day="${i}" title="Nur diesen Tag zeigen / alle Tage"><span class="l">${DAYS[i]}</span><span class="s">${DS[i]}</span></div>`).join('');
+  let tl='';for(let k=1;k<state.end-state.start;k++)tl+=`<span style="top:${k*2/n*100}%">${state.start+k}:00</span>`;
+  h+=`<div class="times" style="height:calc(${n} * var(--rowh))">${tl}</div>`;
+  h+=vis.map(i=>`<div class="col" data-day="${i}" style="height:calc(${n} * var(--rowh))"></div>`).join('');
+  if(state.people.length&&!(RO&&!state.ro.hours))h+='<div class="ft">Std.</div>'+vis.map(i=>`<div class="ft" id="ft${i}"></div>`).join('');
+  p.innerHTML=h;els.clear();
+  cols={};p.querySelectorAll('.col').forEach(c=>cols[c.dataset.day]=c);
+  renderCards();
+}
+function layout(list){
+  const pos=new Map();
+  for(const d of vis){
+    const cs=list.filter(c=>c.day===d).sort((a,b)=>a.s-b.s||ORDER[a.type]-ORDER[b.type]);
+    let cl=null,end=-1;
+    for(const c of cs){
+      if(!cl||c.s>=end){cl={lanes:[]};end=c.s+c.len}else end=Math.max(end,c.s+c.len);
+      let ln=cl.lanes.findIndex(e=>e<=c.s);if(ln<0){ln=cl.lanes.length;cl.lanes.push(0)}
+      cl.lanes[ln]=c.s+c.len;pos.set(c.id,{ln,cl});
+    }
+  }
+  return pos;
+}
+function renderCards(){
+  const list=state.cards.filter(shown),pos=layout(list),n=rows(),off=state.start*2,cw=cols[vis[0]]?.clientWidth||100;
+  const seen=new Set();
+  for(const c of list){
+    seen.add(c.id);
+    let el=els.get(c.id);
+    if(!el){el=document.createElement('div');el.className='card';el.dataset.id=c.id;
+      el.innerHTML='<div class="h top"></div><div class="t"></div><div class="tm"></div><div class="h bot"></div><div class="btns"><button class="cbtn" data-a="dup" title="Auf nächsten Tag kopieren">⧉</button><button class="cbtn" data-a="del" title="Löschen">×</button></div>';
+      els.set(c.id,el)}
+    if(el.parentNode!==cols[c.day])cols[c.day].append(el);
+    const t=T[c.type],p=pos.get(c.id),k=p.cl.lanes.length,w=100/k,g=c.len/2,nt=net(c);
+    Object.assign(el.style,{top:(c.s-off)/n*100+'%',height:`calc(${c.len/n*100}% - 2px)`,left:`calc(${p.ln*w}% + 2px)`,width:`calc(${w}% - 4px)`,background:t.bg,color:t.fg});
+    const narrow=cw/k<95,hrs=nt!==g&&t.work?`${fmtH(g)} → ${fmtH(nt)}`:fmtH(g);
+    el.querySelector('.t').textContent=narrow?t.short:t.label;
+    el.querySelector('.tm').textContent=fmtT(c.s)+'–'+fmtT(c.s+c.len)+(narrow?'':' · '+hrs);
+    el.title=`${t.label}\n${DAYS[c.day]} ${fmtT(c.s)}–${fmtT(c.s+c.len)} (${hrs})`;
+    el.classList.toggle('v',cw/k<48);
+    el.classList.toggle('sel',c.id===selCard);
+    el.classList.toggle('drag',!!drag&&drag.c===c&&drag.moved);
+    el.querySelector('[data-a=dup]').disabled=c.day>=4;
+  }
+  for(const [id,el] of els)if(!seen.has(id)){el.remove();els.delete(id)}
+  totals();
+}
+function totals(){
+  const box=$('totals');
+  if(RO&&!state.ro.hours){box.innerHTML='';return}
+  const sum=(ids,d)=>state.cards.filter(c=>ids.includes(c.type)&&(d===undefined||c.day===d)).reduce((a,c)=>a+net(c),0);
+  const r=state.rules;
+  box.innerHTML=state.people.map(p=>{
+    const ids=state.types.filter(t=>t.work===p.id).map(t=>t.id);
+    const parts=ids.map(id=>{const t=T[id],h=sum([id]);const l=t.label.startsWith(p.name+' ')?t.label.slice(p.name.length+1):t.label;
+      return `${esc(l)} ${fmtH(h)}${t.ded?` (je −${fmtH(t.ded)})`:''}`}).join(' + ');
+    const lunch=ids.some(id=>T[id].lunch)?` · Mittag ${fmtT(r.noon)}–${fmtT(r.noonEnd)}: −${fmtH(r.ho)}`:'';
+    return `<div class="total"><div class="lbl">Arbeitsstunden ${esc(p.name)}</div><div class="val">${fmtH(sum(ids))}</div><div class="sub">${parts||'noch keine Kartenart zugeordnet'}${lunch}</div></div>`}).join('');
+  for(const d of vis){const f=$('ft'+d);if(!f)continue;
+    f.innerHTML=state.people.map(p=>`${esc(p.name.slice(0,1))} <b>${fmtH(sum(state.types.filter(t=>t.work===p.id).map(t=>t.id),d))}</b>`).join('<br>')}
+}
+
+/* ---------- Zeigen & Ziehen ---------- */
+function slotAt(d,y,m){const r=cols[d].getBoundingClientRect();return Math[m]((y-r.top)/r.height*rows())+state.start*2}
+function dayAt(x){for(let i=0;i<vis.length;i++){const r=cols[vis[i]].getBoundingClientRect();if(x<r.right||i===vis.length-1)return vis[i]}}
+const plan=$('plan');
+plan.addEventListener('pointerdown',e=>{
+  if(RO||e.button>0||e.target.closest('.cbtn'))return;
+  const ce=e.target.closest('.card'),cl=e.target.classList;
+  if(ce&&(!selType||(ce.dataset.id===selCard&&cl.contains('h')))){
+    const c=byId(ce.dataset.id);
+    drag={mode:cl.contains('top')?'top':cl.contains('bot')?'bot':'move',c,x0:e.clientX,y0:e.clientY,moved:false,
+      off:slotAt(c.day,e.clientY,'floor')-c.s,before:JSON.stringify(state)};
+    try{ce.setPointerCapture(e.pointerId)}catch(_){}
+    e.preventDefault();return;
+  }
+  const col=e.target.closest('.col');
+  if(!col)return;
+  if(!selType){if(selCard){selCard=null;renderCards()}return}
+  const d=+col.dataset.day,min=state.start*2,max=state.end*2,s=clamp(slotAt(d,e.clientY,'floor'),min,max-1);
+  snap();
+  const c={id:uid(),type:selType,day:d,s,len:1};state.cards.push(c);selCard=c.id;
+  drag={mode:'create',c,anchor:s,x0:e.clientX,y0:e.clientY,moved:false};
+  try{col.setPointerCapture(e.pointerId)}catch(_){}
+  e.preventDefault();renderCards();
+});
+plan.addEventListener('click',e=>{
+  if(RO)return;
+  const h=e.target.closest('.dh[data-day]');
+  if(h){const d=+h.dataset.day;state.days=state.days.length===1?[0,1,2,3,4]:[d];save();build();return}
+  const b=e.target.closest('.cbtn');if(!b)return;
+  const c=byId(b.closest('.card').dataset.id);if(!c)return;
+  snap();
+  if(b.dataset.a==='del'){state.cards=state.cards.filter(x=>x!==c);selCard=null}
+  else if(c.day<4){const n={...c,id:uid(),day:c.day+1};state.cards.push(n);selCard=n.id;
+    if(!state.days.includes(n.day)){state.days=[...state.days,n.day].sort();save();build();return}}
+  save();renderCards();
+});
+addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<5)return;
+  if(!drag.moved&&drag.before){hist.push(drag.before);$('undo').disabled=false}
+  drag.moved=true;
+  const c=drag.c,min=state.start*2,max=state.end*2;
+  if(drag.mode==='move'){const d=dayAt(e.clientX);c.day=d;c.s=clamp(slotAt(d,e.clientY,'floor')-drag.off,min,max-c.len)}
+  else if(drag.mode==='bot'){c.len=clamp(slotAt(c.day,e.clientY,'round'),c.s+1,max)-c.s}
+  else if(drag.mode==='top'){const end=c.s+c.len,s=clamp(slotAt(c.day,e.clientY,'round'),min,end-1);c.s=s;c.len=end-s}
+  else{const cur=slotAt(c.day,e.clientY,'floor'),lo=clamp(Math.min(drag.anchor,cur),min,max-1),hi=clamp(Math.max(drag.anchor,cur)+1,lo+1,max);c.s=lo;c.len=hi-lo}
+  renderCards();
+});
+function end(){
+  if(!drag)return;
+  const c=drag.c;
+  if(!drag.moved){
+    if(drag.mode==='create')c.len=Math.min(2,state.end*2-c.s);
+    else selCard=selCard===c.id?null:c.id;
+  }
+  drag=null;save();renderCards();
+}
+addEventListener('pointerup',end);addEventListener('pointercancel',end);
+addEventListener('keydown',e=>{
+  if($('dlg').classList.contains('open')){if(e.key==='Escape')$('dlg').classList.remove('open');return}
+  if(RO||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+  if((e.key==='Delete'||e.key==='Backspace')&&selCard){snap();state.cards=state.cards.filter(c=>c.id!==selCard);selCard=null;save();renderCards()}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
+  else if(e.key==='Escape'){selCard=null;selType=null;renderPalette();renderCards()}
+});
+
+/* ---------- Start: Link > eingebettete Datei > gespeicherter Stand ---------- */
+function setRO(on,at){RO=on;document.body.classList.toggle('ro',on);
+  $('roNote').textContent=on?'Nur Ansicht · Stand '+new Date(at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):''}
+async function load(){
+  let loc=null,emb=null,lnk=null;
+  try{loc=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+  try{emb=norm(JSON.parse($('plandata').textContent))}catch(e){}
+  const m=location.hash.match(/^#p=([\w-]+)/);
+  if(m){try{lnk=norm(await decode(m[1]))}catch(e){dialog('Link unvollständig','Der Plan in diesem Link konnte nicht gelesen werden. Vielleicht wurde er beim Kopieren abgeschnitten.',null,[['OK']])}}
+  const src=lnk||emb;
+  if(src&&src.ro){state=src;rebuildTypes();setRO(true,src.ro.at)}
+  else if(lnk){if(loc){hist.push(JSON.stringify(loc));$('undo').disabled=false}
+    state=lnk;rebuildTypes();save();history.replaceState(null,'',location.pathname+location.search)}
+  else{state=(emb&&(!loc||emb.ts>loc.ts))?emb:(loc||emb||empty());rebuildTypes();setRO(false)}
+  build();
+}
+document.body.classList.remove('static');$('nojs').hidden=true;$('openApp').hidden=true;
+new ResizeObserver(()=>renderCards()).observe(plan);
+addEventListener('hashchange',()=>{if(/^#p=/.test(location.hash))load()});
+load();
+}
+</script>
+</body>
+</html>
